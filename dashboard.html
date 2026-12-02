@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>교사 현황판 - 맞춤법 퀴즈 달리기</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: #f4f6f5; color: #1f2d2b; min-height: 100vh; padding: 24px 16px;
+  }
+  .wrap { width: 100%; max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 26px; margin-bottom: 4px; }
+  h2 { font-size: 18px; margin-bottom: 14px; }
+  .sub { color: #5b6b68; margin-bottom: 20px; }
+  .card {
+    background: #fff; border-radius: 16px; padding: 22px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 16px;
+  }
+  .hidden { display: none !important; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input[type=email], input[type=password] {
+    width: 100%; padding: 13px; font-size: 16px; border: 2px solid #d5dedc;
+    border-radius: 10px; margin-bottom: 14px;
+  }
+  input:focus { outline: none; border-color: #3f6b66; }
+  button {
+    padding: 13px 20px; font-size: 16px; font-weight: 700; border: none;
+    border-radius: 12px; cursor: pointer; background: #3f6b66; color: #fff;
+  }
+  button:hover { background: #335753; }
+  .btn-light { background: #e8eeec; color: #1f2d2b; }
+  .btn-light:hover { background: #dbe4e1; }
+  .login-card { max-width: 420px; margin: 40px auto; }
+  .login-card button { width: 100%; }
+  .msg { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fbe6e2; color: #a63a28; font-size: 14px; line-height: 1.5; }
+
+  .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .controls { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; color: #5b6b68; font-size: 14px; }
+  .controls label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; color: #1f2d2b; cursor: pointer; }
+  .controls input[type=checkbox] { width: 18px; height: 18px; }
+  .controls button { padding: 8px 14px; font-size: 14px; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat { background: #fff; border-radius: 16px; padding: 18px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+  .stat .num { font-size: 34px; font-weight: 800; color: #3f6b66; }
+  .stat .lbl { color: #5b6b68; font-size: 14px; margin-top: 2px; }
+
+  /* 레이스 */
+  .lane { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .lane-name { width: 96px; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lane-count { width: 52px; font-size: 13px; color: #5b6b68; text-align: right; }
+  .track { position: relative; flex: 1; height: 44px; background: #e3ebe9; border-radius: 22px; overflow: hidden; }
+  .track::after { content: "🏁"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 20px; }
+  .runner { position: absolute; top: 50%; left: 6px; transform: translateY(-50%) scaleX(-1); font-size: 28px; transition: left 0.8s ease; }
+
+  /* 표 */
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid #e3ebe9; text-align: left; vertical-align: middle; }
+  th { color: #5b6b68; font-weight: 600; white-space: nowrap; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 13px; }
+  .lv-high { background: #e3f4e8; color: #226b3d; }
+  .lv-mid  { background: #fff1d6; color: #9a6410; }
+  .lv-low  { background: #fbe6e2; color: #a63a28; }
+  .chip { display: inline-block; padding: 2px 8px; margin: 2px 4px 2px 0; border-radius: 8px; background: #fbe6e2; color: #a63a28; font-size: 12px; }
+  .bar { position: relative; height: 12px; min-width: 100px; background: #e3ebe9; border-radius: 6px; overflow: hidden; }
+  .bar > span { position: absolute; left: 0; top: 0; bottom: 0; background: #3f6b66; border-radius: 6px; }
+  .bar.weak > span { background: #d65a45; }
+  .muted { color: #5b6b68; }
+  .empty { text-align: center; color: #5b6b68; padding: 20px 0; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 720px) {
+    .two-col { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr; }
+    .lane-name { width: 70px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 로그인 화면 -->
+  <div id="login-screen" class="card login-card hidden">
+    <h1 style="font-size:22px">🔒 교사 로그인</h1>
+    <p class="sub" style="margin-top:6px">현황판은 교사 계정으로만 볼 수 있어요.</p>
+    <label for="email">이메일</label>
+    <input id="email" type="email" autocomplete="username" placeholder="teacher@example.com">
+    <label for="password">비밀번호</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <button id="login-btn">로그인</button>
+    <div id="login-msg" class="msg hidden"></div>
+  </div>
+
+  <!-- 현황판 화면 -->
+  <div id="dash-screen" class="hidden">
+    <div class="topbar">
+      <div>
+        <h1>📊 교사 현황판</h1>
+        <p class="sub" id="who"></p>
+      </div>
+      <button id="logout-btn" class="btn-light">로그아웃</button>
+    </div>
+
+    <div class="controls">
+      <label><input type="checkbox" id="today-only"> 오늘 기록만 보기</label>
+      <button id="refresh-btn" class="btn-light">지금 새로 고침</button>
+      <span id="updated">불러오는 중...</span>
+      <span>· 10초마다 자동 새로 고침</span>
+    </div>
+
+    <div id="error-box" class="msg hidden" style="margin-bottom:16px"></div>
+
+    <div class="stats">
+      <div class="stat"><div class="num" id="st-students">0</div><div class="lbl">참여 학생 수</div></div>
+      <div class="stat"><div class="num" id="st-answers">0</div><div class="lbl">푼 문항 수</div></div>
+      <div class="stat"><div class="num" id="st-rate">0%</div><div class="lbl">전체 정답률</div></div>
+    </div>
+
+    <div class="card">
+      <h2>🏃 실시간 레이스 <span class="muted" style="font-size:13px;font-weight:400" id="race-note"></span></h2>
+      <div id="race"></div>
+    </div>
+
+    <div class="card">
+      <h2>👩‍🎓 학생별 정답률과 성취 수준</h2>
+      <p class="muted" style="font-size:13px;margin-bottom:10px">
+        성취 수준: 80% 이상 <b>상</b>, 50% 이상 <b>중</b>, 그 아래 <b>하</b> ·
+        보충 필요 성취기준: 학생의 정답률이 <span id="weak-th"></span>% 미만인 성취기준
+      </p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>학생</th><th>푼 문항</th><th>정답률</th><th>수준</th><th>보충이 필요한 성취기준</th></tr></thead>
+          <tbody id="student-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h2>🎯 성취기준별 정답률</h2>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>성취기준</th><th>정답률</th></tr></thead>
+            <tbody id="standard-table"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>❗ 많이 틀린 문항 TOP 5</h2>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>문항</th><th>오답</th><th>오답률</th></tr></thead>
+            <tbody id="wrong-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Supabase 라이브러리 (CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ------------------------------------------------------------
+// 설정
+// ------------------------------------------------------------
+const SUPABASE_URL = "https://yrryknbigwpjrlnydtpu.supabase.co";
+const SUPABASE_KEY = "sb_publishable_JqAJligmwbzmuw96npPBRQ_kveHfseK";
+const REFRESH_MS   = 10000;  // 자동 새로 고침 간격(10초)
+const WEAK_PERCENT = 60;     // 이 정답률 미만이면 "보충 필요" 성취기준
+
+// 많이 틀린 문항에 문제 내용을 보여 주기 위한 목록 (index.html의 문제와 맞춰 주세요)
+// 목록에 없는 번호는 "N번 문항"으로만 표시돼요.
+const QUESTION_TEXT = {
+  1: "정말 ___ 만났네요!",
+  2: "시험까지 ___ 남았나요?",
+  3: "교감 선생님께 ___를 받았다.",
+  4: "___ 책임을 다하겠습니다.",
+  5: "소문이 ___ 퍼졌다.",
+  6: "그럼 내일 ___.",
+  7: "복도에서 뛰면 안 ___.",
+  8: "오늘은 ___로 일찍 왔네?",
+  9: "모둠에서 내 ___은 기록하기야.",
+  10: "급식 후에 ___를 했다.",
+};
+
+const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+const $ = (id) => document.getElementById(id);
+
+// 학생이 입력한 글자를 안전하게 표시하기 위한 HTML 이스케이프
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+const pct = (c, t) => t ? Math.round((c / t) * 100) : 0;
+const level = (p) => p >= 80 ? ["상", "lv-high"] : p >= 50 ? ["중", "lv-mid"] : ["하", "lv-low"];
+
+let timer = null;
+let loading = false;
+
+// ------------------------------------------------------------
+// 화면 전환 / 로그인
+// ------------------------------------------------------------
+function showScreen(name) {
+  $("login-screen").classList.toggle("hidden", name !== "login");
+  $("dash-screen").classList.toggle("hidden", name !== "dash");
+}
+
+function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+
+function enterDashboard(session) {
+  $("who").textContent = session.user.email + " 선생님으로 로그인됨";
+  showScreen("dash");
+  refresh();
+  stopTimer();
+  timer = setInterval(refresh, REFRESH_MS);
+}
+
+function loginMessage(text) {
+  const box = $("login-msg");
+  box.textContent = text;
+  box.classList.toggle("hidden", !text);
+}
+
+async function login() {
+  if (!sb) { loginMessage("Supabase를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."); return; }
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  if (!email || !password) { loginMessage("이메일과 비밀번호를 입력해 주세요."); return; }
+  loginMessage("");
+  $("login-btn").disabled = true;
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  $("login-btn").disabled = false;
+  if (error) {
+    const m = (error.message || "").toLowerCase();
+    loginMessage(
+      m.includes("invalid login") ? "이메일 또는 비밀번호가 맞지 않아요." :
+      m.includes("not confirmed") ? "이메일 인증이 아직 안 됐어요. Supabase에서 사용자를 확인(Confirm)해 주세요." :
+      "로그인에 실패했어요: " + error.message);
+    return;
+  }
+  $("password").value = "";
+  enterDashboard(data.session);
+}
+
+async function logout() {
+  stopTimer();
+  if (sb) await sb.auth.signOut();
+  showScreen("login");
+}
+
+// ------------------------------------------------------------
+// 데이터 불러오기 (1000줄씩 이어서)
+// ------------------------------------------------------------
+async function fetchAll(onlyToday) {
+  const PAGE = 1000;
+  let all = [];
+  for (let from = 0; from < 50000; from += PAGE) {
+    let q = sb.from("quiz_results")
+      .select("id,nickname,question_id,standard,correct,time_ms,created_at")
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (onlyToday) {
+      const d = new Date(); d.setHours(0, 0, 0, 0);
+      q = q.gte("created_at", d.toISOString());
+    }
+    const { data, error } = await q;
+    if (error) throw error;
+    all = all.concat(data);
+    if (data.length < PAGE) break;
+  }
+  return all;
+}
+
+// ------------------------------------------------------------
+// 집계
+// ------------------------------------------------------------
+function analyze(rows) {
+  const students = new Map();
+  const standards = new Map();
+  const questions = new Map();
+
+  for (const r of rows) {
+    const name = String(r.nickname ?? "");
+    const std = r.standard || "미분류";
+
+    let s = students.get(name);
+    if (!s) { s = { name, total: 0, correct: 0, solved: new Set(), std: new Map() }; students.set(name, s); }
+    s.total++;
+    if (r.correct) { s.correct++; s.solved.add(r.question_id); }
+    const ss = s.std.get(std) || { total: 0, correct: 0 };
+    ss.total++; if (r.correct) ss.correct++;
+    s.std.set(std, ss);
+
+    const st = standards.get(std) || { name: std, total: 0, correct: 0 };
+    st.total++; if (r.correct) st.correct++;
+    standards.set(std, st);
+
+    const q = questions.get(r.question_id) || { id: r.question_id, standard: std, total: 0, wrong: 0 };
+    q.total++; if (!r.correct) q.wrong++;
+    questions.set(r.question_id, q);
+  }
+  return { students: [...students.values()], standards: [...standards.values()], questions: [...questions.values()] };
+}
+
+// ------------------------------------------------------------
+// 화면 그리기
+// ------------------------------------------------------------
+const lanes = new Map();  // 닉네임 -> { row, runner, count } (움직임 효과를 위해 재사용)
+
+function renderRace(students, totalQuestions) {
+  const box = $("race");
+  const sorted = [...students].sort((a, b) => b.solved.size - a.solved.size || a.name.localeCompare(b.name));
+  $("race-note").textContent = totalQuestions ? `(맞힌 서로 다른 문항 수 / 전체 ${totalQuestions}문항)` : "";
+
+  if (!sorted.length) {
+    lanes.clear();
+    box.innerHTML = '<p class="empty">아직 참여한 학생이 없어요.</p>';
+    return;
+  }
+  if (box.querySelector(".empty")) box.innerHTML = "";
+
+  const names = new Set(sorted.map(s => s.name));
+  for (const [name, l] of lanes) {
+    if (!names.has(name)) { l.row.remove(); lanes.delete(name); }
+  }
+
+  sorted.forEach(s => {
+    let l = lanes.get(s.name);
+    if (!l) {
+      const row = document.createElement("div");
+      row.className = "lane";
+      const nameEl = document.createElement("div");
+      nameEl.className = "lane-name";
+      nameEl.textContent = s.name;          // textContent: 안전하게 표시
+      nameEl.title = s.name;
+      const track = document.createElement("div");
+      track.className = "track";
+      const runner = document.createElement("div");
+      runner.className = "runner";
+      runner.textContent = "🏃";
+      track.appendChild(runner);
+      const count = document.createElement("div");
+      count.className = "lane-count";
+      row.append(nameEl, track, count);
+      l = { row, runner, count };
+      lanes.set(s.name, l);
+    }
+    const ratio = totalQuestions ? Math.min(s.solved.size / totalQuestions, 1) : 0;
+    l.runner.style.left = `calc(6px + ${ratio * 85}%)`;
+    l.count.textContent = `${s.solved.size}/${totalQuestions}`;
+    box.appendChild(l.row);   // 순위대로 줄 세우기
+  });
+}
+
+function renderStudents(students) {
+  const body = $("student-table");
+  if (!students.length) { body.innerHTML = '<tr><td colspan="5" class="empty">기록이 없어요.</td></tr>'; return; }
+  const sorted = [...students].sort((a, b) => pct(b.correct, b.total) - pct(a.correct, a.total) || a.name.localeCompare(b.name));
+  body.innerHTML = sorted.map(s => {
+    const p = pct(s.correct, s.total);
+    const [lv, cls] = level(p);
+    const weak = [...s.std.entries()]
+      .filter(([, v]) => pct(v.correct, v.total) < WEAK_PERCENT)
+      .sort((a, b) => pct(a[1].correct, a[1].total) - pct(b[1].correct, b[1].total));
+    const weakHtml = weak.length
+      ? weak.map(([n, v]) => `<span class="chip">${esc(n)} ${pct(v.correct, v.total)}%</span>`).join("")
+      : '<span class="muted">없음 👍</span>';
+    return `<tr>
+      <td><b>${esc(s.name)}</b></td>
+      <td>${s.correct}/${s.total}</td>
+      <td>${p}%</td>
+      <td><span class="badge ${cls}">${lv}</span></td>
+      <td>${weakHtml}</td>
+    </tr>`;
+  }).join("");
+}
+
+function renderStandards(standards) {
+  const body = $("standard-table");
+  if (!standards.length) { body.innerHTML = '<tr><td colspan="2" class="empty">기록이 없어요.</td></tr>'; return; }
+  const sorted = [...standards].sort((a, b) => pct(a.correct, a.total) - pct(b.correct, b.total));
+  body.innerHTML = sorted.map(s => {
+    const p = pct(s.correct, s.total);
+    return `<tr>
+      <td>${esc(s.name)}<div class="muted" style="font-size:12px">${s.total}문항 풀이</div></td>
+      <td style="min-width:130px">
+        <b>${p}%</b>
+        <div class="bar ${p < WEAK_PERCENT ? "weak" : ""}"><span style="width:${p}%"></span></div>
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+function renderWrong(questions) {
+  const body = $("wrong-table");
+  const top = questions
+    .filter(q => q.wrong > 0)
+    .sort((a, b) => b.wrong - a.wrong || pct(b.wrong, b.total) - pct(a.wrong, a.total))
+    .slice(0, 5);
+  if (!top.length) { body.innerHTML = '<tr><td colspan="3" class="empty">틀린 문항이 아직 없어요.</td></tr>'; return; }
+  body.innerHTML = top.map(q => `<tr>
+    <td><b>${esc(q.id)}번</b> ${esc(QUESTION_TEXT[q.id] || "")}
+      <div class="muted" style="font-size:12px">${esc(q.standard)}</div></td>
+    <td>${q.wrong}/${q.total}</td>
+    <td>${pct(q.wrong, q.total)}%</td>
+  </tr>`).join("");
+}
+
+function render(rows) {
+  const a = analyze(rows);
+  const correct = rows.filter(r => r.correct).length;
+  $("st-students").textContent = a.students.length;
+  $("st-answers").textContent = rows.length;
+  $("st-rate").textContent = pct(correct, rows.length) + "%";
+  renderRace(a.students, a.questions.length);
+  renderStudents(a.students);
+  renderStandards(a.standards);
+  renderWrong(a.questions);
+}
+
+// ------------------------------------------------------------
+// 새로 고침
+// ------------------------------------------------------------
+function showError(text) {
+  const box = $("error-box");
+  box.textContent = text;
+  box.classList.toggle("hidden", !text);
+}
+
+async function refresh() {
+  if (loading || !sb) return;
+  loading = true;
+  try {
+    const rows = await fetchAll($("today-only").checked);
+    render(rows);
+    showError("");
+    $("updated").textContent = "마지막 갱신: " + new Date().toLocaleTimeString("ko-KR");
+  } catch (err) {
+    console.error(err);
+    const m = String(err.message || "").toLowerCase();
+    if (m.includes("jwt") || m.includes("expired")) {
+      showError("로그인이 만료되었어요. 다시 로그인해 주세요.");
+      await logout();
+    } else if (m.includes("permission") || m.includes("denied") || m.includes("policy")) {
+      showError("조회 권한이 없어요. schema.sql을 실행했는지, 교사 계정으로 로그인했는지 확인해 주세요.");
+    } else {
+      showError("데이터를 불러오지 못했어요: " + (err.message || "알 수 없는 오류"));
+    }
+  } finally {
+    loading = false;
+  }
+}
+
+// ------------------------------------------------------------
+// 시작
+// ------------------------------------------------------------
+$("weak-th").textContent = WEAK_PERCENT;
+$("login-btn").onclick = login;
+$("password").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+$("email").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+$("logout-btn").onclick = logout;
+$("refresh-btn").onclick = refresh;
+$("today-only").onchange = refresh;
+
+(async function init() {
+  if (!sb) { showScreen("login"); loginMessage("Supabase를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."); return; }
+  const { data } = await sb.auth.getSession();
+  if (data.session) enterDashboard(data.session);
+  else showScreen("login");
+})();
+</script>
+</body>
+</html>
